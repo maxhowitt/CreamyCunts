@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Great Guinness Crawl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#120e0b;--bg2:#1c1612;--line:#33291f;--ink:#f4ecdc;--mute:#b5a892;--cream:#efe2c4;--red:#e0442e;--ok:#7fd18b}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+.small{font-size:13px;color:var(--mute)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:46px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.pri{background:var(--cream);color:#120e0b;border-color:var(--cream)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input[type=text],input[type=number],select{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0c0907}
+.av{border-radius:50%;object-fit:cover;background:#2a211b;border:2px solid var(--cream);flex:none}
+.demo{background:var(--red);color:#fff;text-align:center;font-size:14px;font-weight:600;padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden>Demo mode: scores are only saved on this phone until the database is connected.</div>
+
+<!-- ============ ONBOARDING ============ -->
+<style>
+.ob{position:fixed;inset:0;z-index:2000;background:var(--bg);overflow-y:auto;padding:max(5vw,20px)}
+.ob .card{max-width:460px;margin:4vh auto;display:grid;gap:18px}
+.ob h1{font-size:clamp(38px,9vw,56px);color:var(--cream)}
+.pick{display:flex;align-items:center;gap:16px}
+.pick label{cursor:pointer}
+#obPrev{width:96px;height:96px}
+.lbl{font-weight:700;display:block;margin-bottom:6px}
+.err{color:#ff8a78;font-weight:600;min-height:22px}
+</style>
+<div class="ob" id="ob" hidden>
+  <form class="card" id="obForm">
+    <h1>The Great Guinness Crawl</h1>
+    <p style="margin:0;color:var(--mute)">Sign in to the crawl. Everyone on the crawl will see your face, your name and your fact.</p>
+    <div><label class="lbl" for="obName">Your name</label><input type="text" id="obName" maxlength="24" autocomplete="nickname"></div>
+    <div><label class="lbl" for="obFact">What kind of Guinness drinker are you?</label><input type="text" id="obFact" maxlength="90" placeholder="e.g. Will send it back if it isn't settled"></div>
+    <div>
+      <span class="lbl">Your face</span>
+      <div class="pick">
+        <img id="obPrev" class="av" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'/%3E">
+        <label class="btn" for="obPhoto">Take or choose a photo</label>
+        <input type="file" id="obPhoto" accept="image/*" capture="user" hidden>
+      </div>
+    </div>
+    <div class="err" id="obErr" role="alert"></div>
+    <button class="btn pri" type="submit" id="obGo">Join the crawl</button>
+  </form>
+</div>
+
+<!-- ============ HEADER ============ -->
+<style>
+.top{position:sticky;top:0;z-index:1000;background:rgba(18,14,11,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px max(5vw,16px)}
+.top .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.me{display:flex;align-items:center;gap:10px;font-weight:600}
+.me img{width:36px;height:36px}
+.nav{display:flex;gap:4px;overflow-x:auto}
+.nav a{color:var(--mute);text-decoration:none;font-size:14px;font-weight:600;padding:8px 10px;white-space:nowrap}
+.hero{background:radial-gradient(110% 90% at 85% 0%,#2c2119 0%,var(--bg) 62%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+.kick{color:var(--mute);margin:0 0 4px}
+.where{font-size:clamp(40px,7vw,76px);color:var(--cream);margin:0 0 8px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.here{font-size:18px;min-height:56px;padding:12px 26px}
+.glass{display:flex;justify-content:center}.glass svg{height:clamp(200px,30vw,300px);width:auto}
+@media(max-width:700px){.hgrid{grid-template-columns:1fr}.glass{display:none}.nav{display:none}}
+</style>
+<header class="top"><div class="wrap">
+  <div class="me"><img class="av" id="meImg" alt=""><span id="meName"></span></div>
+  <nav class="nav"><a href="#map">Map</a><a href="#score">Score</a><a href="#board">Leaderboard</a><a href="#crew">Crew</a></nav>
+  <button class="btn" id="notMe" style="min-height:38px;padding:6px 12px;font-size:14px">Not you?</button>
+</div></header>
+
+<section class="band hero"><div class="wrap hgrid">
+  <div>
+    <p class="kick" id="whereKick">You're at</p>
+    <h1 class="where" id="whereName">Tap “I'm here” to check in</h1>
+    <p class="small" id="whereSub" style="font-size:15px">This adds your face to the crawl map and picks the right pub for scoring.</p>
+    <div class="acts">
+      <button class="btn pri here" id="hereBtn">I'm here</button>
+      <a class="btn" id="nextLink" href="#" target="_blank" rel="noopener" hidden>Walk to next pub →</a>
+    </div>
+    <p class="small" id="hereMsg" role="status"></p>
+  </div>
+  <div class="glass"><svg viewBox="0 0 200 320" aria-hidden="true">
+    <defs><clipPath id="gl"><path d="M30 10H170L156 300Q155 310 145 310H55Q45 310 44 300Z"/></clipPath>
+    <linearGradient id="st" x1="0" x2="1"><stop offset="0" stop-color="#0b0806"/><stop offset=".55" stop-color="#20140d"/><stop offset="1" stop-color="#070504"/></linearGradient></defs>
+    <ellipse cx="100" cy="314" rx="70" ry="6" fill="#000" opacity=".5"/>
+    <g clip-path="url(#gl)"><rect width="200" height="320" fill="url(#st)"/><rect y="0" width="200" height="40" fill="#efe2c4"/><path d="M0 40Q50 46 100 40T200 40V48H0Z" fill="#d9c79a" opacity=".6"/></g>
+    <path d="M30 10H170L156 300Q155 310 145 310H55Q45 310 44 300Z" fill="none" stroke="#efe2c4" stroke-opacity=".55" stroke-width="3"/>
+    <path d="M100 120c-22 0-34 18-34 40s10 34 34 34 34-12 34-34-12-40-34-40Zm0 14v52m-14-26h28" fill="none" stroke="#efe2c4" stroke-opacity=".35" stroke-width="3"/>
+  </svg></div>
+</div></section>
+
+<!-- ============ MAP + ROUTE ============ -->
+<style>
+#mapEl{height:clamp(340px,55vh,520px);border-radius:16px;border:1px solid var(--line);margin-top:16px;background:#1a1410}
+.pubpin{background:var(--cream);color:#120e0b;border-radius:50%;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #120e0b;box-shadow:0 2px 8px #0008}
+.face img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid var(--red);box-shadow:0 3px 10px #000a;background:#2a211b}
+.face.old img{border-color:var(--mute);opacity:.6}
+.leaflet-container{font:inherit}
+.route{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.stop{display:grid;grid-template-columns:40px 64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.stop.on{border-color:var(--cream)}
+.num{width:34px;height:34px;border-radius:50%;background:var(--cream);color:#120e0b;font-weight:800;display:flex;align-items:center;justify-content:center}
+.tm{font-family:"DM Serif Display",serif;font-size:22px;color:var(--cream);white-space:nowrap}
+.pn{font-weight:700}.pa{font-size:14px;color:var(--mute)}
+.who{display:flex;margin-top:4px}.who img{width:24px;height:24px;margin-right:-6px;border-width:1px}
+.stop .btn{min-height:40px;padding:6px 14px;font-size:14px}
+@media(max-width:600px){.stop{grid-template-columns:36px minmax(0,1fr)}.tm{display:none}.stop .btn{grid-column:2}}
+</style>
+<section class="band" id="map"><div class="wrap">
+  <h2>The crawl map</h2>
+  <p class="small">Numbered pins are the pubs. Faces are wherever people last tapped “I'm here” (greyed out after an hour).</p>
+  <div id="mapEl"></div>
+  <ol class="route" id="route"></ol>
+</div></section>
+
+<!-- ============ SCORE ============ -->
+<style>
+.score{background:var(--cream);color:#1a120c}
+.score h2{color:#120e0b}.score .small{color:#6b5a45}
+.sgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:18px;align-items:start}
+.score select,.score input[type=number]{background:#fffaf0;border-color:#d6c6a4;color:#1a120c}
+.sl{margin:0 0 22px}
+.slh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.slh b{font-size:18px}.slv{font-family:"DM Serif Display",serif;font-size:30px;min-width:3ch;text-align:right}
+input[type=range]{width:100%;height:44px;accent-color:#120e0b;margin:2px 0}
+.ends{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#6b5a45;font-weight:600}
+.ends span:last-child{text-align:right}
+.tot{position:sticky;top:76px;background:#120e0b;color:var(--cream);border-radius:20px;padding:24px;text-align:center}
+.tot .big{font-family:"DM Serif Display",serif;font-size:clamp(72px,12vw,110px);line-height:1}
+.tot .of{color:var(--mute)}.tot .verdict{font-weight:600;margin-top:8px;min-height:24px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yn button{min-height:46px;border-radius:10px;border:1px solid #d6c6a4;background:#fffaf0;font-weight:700;cursor:pointer;color:#1a120c}
+.yn button[aria-pressed=true]{background:#120e0b;color:var(--cream);border-color:#120e0b}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.score .btn.pri{background:#120e0b;color:var(--cream);border-color:#120e0b;width:100%;margin-top:14px;font-size:18px;min-height:54px}
+#sMsg{font-weight:700;min-height:24px;margin-top:8px;color:#120e0b}
+@media(max-width:760px){.sgrid{grid-template-columns:1fr}.tot{position:static;order:-1}}
+</style>
+<section class="band score" id="score"><div class="wrap">
+  <h2>Score the pint</h2>
+  <p class="small">Everything's 0–10 to one decimal place. Score the same pub again and it updates your previous score.</p>
+  <div class="sgrid">
+    <div>
+      <div style="margin-bottom:20px"><label class="lbl" for="sPub">Pub</label><select id="sPub"></select></div>
+      <div id="sliders"></div>
+      <div class="row2">
+        <div><label class="lbl" for="sPrice">Price (£)</label><input type="number" id="sPrice" min="0" step="0.01" inputmode="decimal" placeholder="6.80"></div>
+        <div><span class="lbl">Split the G?</span><div class="yn" id="sG"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>
+      </div>
+    </div>
+    <div class="tot">
+      <div class="small" style="color:var(--mute)">Overall</div>
+      <div class="big" id="tBig">5.0</div>
+      <div class="of">out of 10</div>
+      <div class="verdict" id="tVerdict"></div>
+      <div class="small" id="tWeights" style="margin-top:10px"></div>
+      <button class="btn pri" id="sGo">Submit score</button>
+      <div id="sMsg" role="status" style="color:var(--cream)"></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ LEADERBOARD ============ -->
+<style>
+.board{display:grid;gap:10px;margin-top:18px}
+.br{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.br.win{border-color:var(--cream);background:linear-gradient(90deg,#2d2219,var(--bg2))}
+.rk{font-family:"DM Serif Display",serif;font-size:30px;color:var(--cream);text-align:center}
+.ov{font-family:"DM Serif Display",serif;font-size:40px;white-space:nowrap;color:var(--cream)}
+.subs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-top:4px}
+.subs b{color:var(--ink);font-weight:600}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--mute)}
+</style>
+<section class="band" id="board"><div class="wrap">
+  <h2 id="bTitle">Leaderboard</h2>
+  <p class="small">Average of everyone's scores for each pub. The overall score uses the current weights.</p>
+  <div class="board" id="bList"></div>
+</div></section>
+
+<!-- ============ CREW ============ -->
+<style>
+#crew{border-top:1px solid var(--line)}
+.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:18px}
+.mate{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.mate img{width:56px;height:56px}
+.mate .f{font-size:14px;color:var(--mute);font-style:italic}
+</style>
+<section class="band" id="crew"><div class="wrap">
+  <h2>The crew</h2>
+  <div class="crew" id="cList"></div>
+  <p class="small" style="margin-top:28px">Drink responsibly. Having a water between pubs is not cheating.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script>
+/* =====================================================================
+   SETTINGS — the only bit you should need to edit
+   ===================================================================== */
+const SUPABASE_URL = "https://nkuxqqigfcbndqlhuwhs.supabase.co";        // e.g. "https://abcd1234.supabase.co"
+const SUPABASE_ANON_KEY = "sb_publishable__a7BPYmizuve4evE7wG2LA_gFlcmTGh";   // the anon / public key
+
+// Weighting of each score in the overall. Equal = 1,1,1. Make texture count double: texture: 2
+const WEIGHTS = { texture: 1, taste: 1, atmosphere: 1 };
+
+const SCALES = [
+  { key: "texture",    name: "Texture",    low: "Dishwater",              high: "Creamy cunt" },
+  { key: "taste",      name: "Taste",      low: "Paper clip",             high: "Straight from St James's Gate" },
+  { key: "atmosphere", name: "Atmosphere", low: "Dentist's waiting room", high: "Ireland just won the Grand Slam" },
+];
+
+// The route, in order. PLACEHOLDER pubs until the real list arrives. id must be unique and never change once scores exist.
+const PUBS = [
+  { id: "toucan",     time: "2:00pm", name: "The Toucan",                 address: "19 Carlisle St, W1D 3BY",  lat: 51.5148, lng: -0.1330 },
+  { id: "devonshire", time: "3:00pm", name: "The Devonshire",             address: "17 Denman St, W1D 7HW",    lat: 51.5106, lng: -0.1351 },
+  { id: "opengate",   time: "4:15pm", name: "Guinness Open Gate Brewery", address: "Old Brewer's Yard, WC2H",  lat: 51.5142, lng: -0.1239 },
+  { id: "sevenstars", time: "5:30pm", name: "The Seven Stars",            address: "53-54 Carey St, WC2A 2JB", lat: 51.5150, lng: -0.1136 },
+  { id: "tipperary",  time: "6:45pm", name: "The Tipperary",              address: "66 Fleet St, EC4Y 1HT",    lat: 51.5141, lng: -0.1080 },
+];
+/* ===================================================================== */
+
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const img = p => (typeof p === "string" && p.startsWith("data:image/")) ? esc(p) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%232a211b'/%3E%3C/svg%3E";
+const pubById = id => PUBS.find(p => p.id === id);
+const overall = s => { const w = SCALES.reduce((t, c) => t + (WEIGHTS[c.key] ?? 1), 0); return SCALES.reduce((t, c) => t + (WEIGHTS[c.key] ?? 1) * Number(s[c.key] || 0), 0) / (w || 1); };
+const walkTo = p => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking`;
+const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
+const dist = (a, b) => { const R = 6371e3, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const h = Math.sin(dLa/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2; return 2 * R * Math.asin(Math.sqrt(h)); };
+
+/* ---------- data layer: Supabase, or localStorage demo ---------- */
+const LIVE = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
+const sb = LIVE ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} } };
+const store = {
+  async drinkers() { if (!LIVE) return ls.get("gc_drinkers") || []; const { data, error } = await sb.from("drinkers").select("*"); if (error) throw error; return data; },
+  async scores() { if (!LIVE) return ls.get("gc_scores") || []; const { data, error } = await sb.from("scores").select("*"); if (error) throw error; return data; },
+  async addDrinker(d) {
+    if (!LIVE) { const row = { ...d, id: "d" + Date.now().toString(36) }; ls.set("gc_drinkers", [...(ls.get("gc_drinkers") || []), row]); return row; }
+    const { data, error } = await sb.from("drinkers").insert(d).select().single(); if (error) throw error; return data;
+  },
+  async updateDrinker(id, patch) {
+    if (!LIVE) { ls.set("gc_drinkers", (ls.get("gc_drinkers") || []).map(d => d.id === id ? { ...d, ...patch } : d)); return; }
+    const { error } = await sb.from("drinkers").update(patch).eq("id", id); if (error) throw error;
+  },
+  async saveScore(s) {
+    if (!LIVE) { const all = (ls.get("gc_scores") || []).filter(x => !(x.drinker_id === s.drinker_id && x.pub_id === s.pub_id)); ls.set("gc_scores", [...all, s]); return; }
+    const { error } = await sb.from("scores").upsert(s, { onConflict: "drinker_id,pub_id" }); if (error) throw error;
+  },
+  listen(cb) { if (LIVE) sb.channel("crawl").on("postgres_changes", { event: "*", schema: "public" }, cb).subscribe(); }
+};
+if (!LIVE) $("#demo").hidden = false;
+
+let drinkers = [], scores = [], meId = ls.get("gc_me"), map, faceLayer, myPub = null;
+const me = () => drinkers.find(d => d.id === meId);
+
+async function refresh() {
+  try { [drinkers, scores] = await Promise.all([store.drinkers(), store.scores()]); }
+  catch (e) { $("#hereMsg").textContent = "Couldn't reach the database: check your signal."; return; }
+  if (meId && !me() && !$("#ob").dataset.busy) { meId = null; ls.set("gc_me", null); }
+  renderAll();
+}
+
+/* ---------- onboarding ---------- */
+let photoData = null;
+$("#obPhoto").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const u = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const S = 240, c = document.createElement("canvas"); c.width = c.height = S;
+    const m = Math.min(im.width, im.height);
+    c.getContext("2d").drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, S, S);
+    photoData = c.toDataURL("image/jpeg", 0.72); $("#obPrev").src = photoData; URL.revokeObjectURL(u);
+  };
+  im.onerror = () => { $("#obErr").textContent = "That photo didn't load. Try another one."; };
+  im.src = u;
+});
+$("#obForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("#obName").value.trim(), fact = $("#obFact").value.trim();
+  if (!name) return $("#obErr").textContent = "We need your name.";
+  if (!fact) return $("#obErr").textContent = "Go on, what kind of Guinness drinker are you?";
+  if (!photoData) return $("#obErr").textContent = "Add a photo so we can see your face on the map.";
+  $("#obGo").disabled = true; $("#ob").dataset.busy = "1";
+  try { const row = await store.addDrinker({ name, fact, photo: photoData }); meId = row.id; ls.set("gc_me", meId); $("#ob").hidden = true; await refresh(); }
+  catch (err) { $("#obErr").textContent = "Couldn't save: check your signal and try again."; }
+  $("#obGo").disabled = false; delete $("#ob").dataset.busy;
+});
+$("#notMe").addEventListener("click", () => { meId = null; ls.set("gc_me", null); photoData = null; $("#obForm").reset(); $("#ob").hidden = false; });
+
+/* ---------- I'm here ---------- */
+$("#hereBtn").addEventListener("click", () => {
+  if (!me()) return;
+  if (!navigator.geolocation) return $("#hereMsg").textContent = "This phone won't share its location with the browser.";
+  $("#hereBtn").disabled = true; $("#hereMsg").textContent = "Finding you…";
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const near = PUBS.map(p => ({ p, d: dist(at, p) })).sort((a, b) => a.d - b.d)[0];
+    try {
+      await store.updateDrinker(meId, { lat: at.lat, lng: at.lng, pub_id: near ? near.p.id : null, seen_at: new Date().toISOString() });
+      if (near) { myPub = near.p.id; $("#sPub").value = myPub; }
+      $("#hereMsg").textContent = near && near.d > 250 ? `Checked in. You're ${Math.round(near.d)} m from ${near.p.name}.` : "Checked in. Your face is on the map.";
+      await refresh();
+    } catch (e) { $("#hereMsg").textContent = "Couldn't save your location. Try again."; }
+    $("#hereBtn").disabled = false;
+  }, err => { $("#hereBtn").disabled = false; $("#hereMsg").textContent = err.code === 1 ? "Location is blocked. Allow it for this site in your browser settings." : "Couldn't get your location. Try again outside."; }, { enableHighAccuracy: true, timeout: 15000 });
+});
+
+/* ---------- render ---------- */
+function renderHeader() {
+  const m = me(); $("#ob").hidden = !!m; if (!m) return;
+  $("#meImg").src = img(m.photo); $("#meName").textContent = m.name;
+  const pid = myPub || m.pub_id, i = PUBS.findIndex(p => p.id === pid);
+  if (i >= 0) {
+    $("#whereKick").textContent = "You're at"; $("#whereName").textContent = PUBS[i].name;
+    $("#whereSub").textContent = `Stop ${i + 1} of ${PUBS.length}` + (m.seen_at ? ` · checked in ${ago(m.seen_at)}` : "");
+    const n = PUBS[i + 1];
+    $("#nextLink").hidden = !n; if (n) { $("#nextLink").href = walkTo(n); $("#nextLink").textContent = `Walk to ${n.name} →`; }
+  } else { $("#nextLink").hidden = false; $("#nextLink").href = walkTo(PUBS[0]); $("#nextLink").textContent = `Walk to the first pub →`; }
+}
+
+function renderRoute() {
+  const here = {}; drinkers.forEach(d => { if (d.pub_id && d.seen_at && Date.now() - new Date(d.seen_at) < 36e5) (here[d.pub_id] = here[d.pub_id] || []).push(d); });
+  const mine = myPub || me()?.pub_id;
+  $("#route").innerHTML = PUBS.map((p, i) => `<li class="stop ${p.id === mine ? "on" : ""}">
+    <div class="num">${i + 1}</div><div class="tm">${esc(p.time)}</div>
+    <div><div class="pn">${esc(p.name)}</div><div class="pa">${esc(p.address)}</div>
+    ${here[p.id] ? `<div class="who">${here[p.id].map(d => `<img class="av" src="${img(d.photo)}" alt="${esc(d.name)}" title="${esc(d.name)}">`).join("")}</div>` : ""}</div>
+    <a class="btn" href="${walkTo(p)}" target="_blank" rel="noopener">Directions</a></li>`).join("");
+}
+
+function renderMap() {
+  if (!window.L) { $("#mapEl").innerHTML = '<p class="small" style="padding:20px">The map didn\'t load. Check your signal.</p>'; return; }
+  if (!map) {
+    map = L.map("mapEl", { scrollWheelZoom: false });
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+    L.polyline(PUBS.map(p => [p.lat, p.lng]), { color: "#efe2c4", weight: 3, opacity: .7, dashArray: "6 8" }).addTo(map);
+    PUBS.forEach((p, i) => L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: `<div class="pubpin" style="width:30px;height:30px">${i + 1}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+      .bindPopup(`<b>${i + 1}. ${esc(p.name)}</b><br>${esc(p.time)} · ${esc(p.address)}<br><a href="${walkTo(p)}" target="_blank" rel="noopener">Walking directions</a>`).addTo(map));
+    map.fitBounds(PUBS.map(p => [p.lat, p.lng]), { padding: [40, 40] });
+    faceLayer = L.layerGroup().addTo(map);
+  }
+  faceLayer.clearLayers();
+  drinkers.filter(d => d.lat != null && d.lng != null).forEach(d => {
+    const old = !d.seen_at || Date.now() - new Date(d.seen_at) > 36e5;
+    L.marker([d.lat, d.lng], { zIndexOffset: old ? 0 : 1000, icon: L.divIcon({ className: "face" + (old ? " old" : ""), html: `<img src="${img(d.photo)}" alt="">`, iconSize: [44, 44], iconAnchor: [22, 22] }) })
+      .bindPopup(`<b>${esc(d.name)}</b><br><i>${esc(d.fact)}</i><br>${d.seen_at ? "Checked in " + ago(d.seen_at) : ""}`).addTo(faceLayer);
+  });
+}
+
+function renderBoard() {
+  const rows = PUBS.map(p => {
+    const rs = scores.filter(s => s.pub_id === p.id); if (!rs.length) return null;
+    const avg = k => rs.reduce((t, s) => t + Number(s[k] || 0), 0) / rs.length;
+    const a = Object.fromEntries(SCALES.map(c => [c.key, avg(c.key)]));
+    const pr = rs.filter(s => s.price != null && s.price !== "");
+    return { p, rs, a, o: overall(a), price: pr.length ? pr.reduce((t, s) => t + Number(s.price), 0) / pr.length : null, g: rs.filter(s => s.split_g).length };
+  }).filter(Boolean).sort((x, y) => y.o - x.o);
+  const byId = Object.fromEntries(drinkers.map(d => [d.id, d]));
+  $("#bTitle").textContent = rows.length ? `Best Guinness so far: ${rows[0].p.name}` : "Leaderboard";
+  $("#bList").innerHTML = rows.map((r, i) => `<div class="br ${i ? "" : "win"}"><div class="rk">${i + 1}</div>
+    <div><div class="pn">${esc(r.p.name)}</div>
+    <div class="subs">${SCALES.map(c => `<span>${c.name} <b>${r.a[c.key].toFixed(1)}</b></span>`).join("")}${r.price != null ? `<span>Avg <b>£${r.price.toFixed(2)}</b></span>` : ""}<span>Split the G <b>${r.g}/${r.rs.length}</b></span></div>
+    <div class="who">${r.rs.map(s => byId[s.drinker_id]).filter(Boolean).map(d => `<img class="av" src="${img(d.photo)}" alt="${esc(d.name)}" title="${esc(d.name)}: ${overall(r.rs.find(s => s.drinker_id === d.id)).toFixed(1)}">`).join("")}</div></div>
+    <div class="ov">${r.o.toFixed(1)}</div></div>`).join("") || `<div class="empty">No pints scored yet. The first score sets the bar.</div>`;
+}
+
+function renderCrew() {
+  $("#cList").innerHTML = drinkers.map(d => { const p = pubById(d.pub_id); return `<div class="mate"><img class="av" src="${img(d.photo)}" alt=""><div><div class="pn">${esc(d.name)}</div><div class="f">“${esc(d.fact)}”</div><div class="small">${p && d.seen_at ? `At ${esc(p.name)} · ${ago(d.seen_at)}` : "Not checked in yet"}</div></div></div>`; }).join("") || `<div class="empty">Nobody's joined yet.</div>`;
+}
+
+function renderAll() { renderHeader(); renderRoute(); renderMap(); renderBoard(); renderCrew(); loadMyScore(); }
+
+/* ---------- scoring ---------- */
+const cur = Object.fromEntries(SCALES.map(c => [c.key, 5]));
+let splitG = null;
+$("#sPub").innerHTML = PUBS.map((p, i) => `<option value="${p.id}">${i + 1}. ${esc(p.name)}</option>`).join("");
+$("#sliders").innerHTML = SCALES.map(c => `<div class="sl"><div class="slh"><label for="r_${c.key}"><b>${esc(c.name)}</b></label><span class="slv" id="v_${c.key}">5.0</span></div>
+  <input type="range" id="r_${c.key}" data-k="${c.key}" min="0" max="10" step="0.1" value="5">
+  <div class="ends"><span>0 · ${esc(c.low)}</span><span>${esc(c.high)} · 10</span></div></div>`).join("");
+const wt = SCALES.map(c => WEIGHTS[c.key] ?? 1);
+$("#tWeights").textContent = wt.every(w => w === wt[0]) ? "All three weighted equally" : "Weighted " + SCALES.map(c => `${c.name} ×${WEIGHTS[c.key] ?? 1}`).join(", ");
+const verdict = o => o >= 9 ? "Book a flight to Dublin" : o >= 7.5 ? "Proper pint" : o >= 6 ? "Respectable" : o >= 4 ? "Drinkable, just" : o >= 2 ? "Send it back" : "A crime against stout";
+function paint() {
+  SCALES.forEach(c => { $("#r_" + c.key).value = cur[c.key]; $("#v_" + c.key).textContent = Number(cur[c.key]).toFixed(1); });
+  const o = overall(cur); $("#tBig").textContent = o.toFixed(1); $("#tVerdict").textContent = verdict(o);
+  $("#sG").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(splitG !== null && (b.dataset.v === "1") === splitG)));
+}
+$("#sliders").addEventListener("input", e => { if (e.target.dataset.k) { cur[e.target.dataset.k] = Math.round(Number(e.target.value) * 10) / 10; paint(); } });
+$("#sG").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { splitG = b.dataset.v === "1"; paint(); } });
+let loadedFor = null;
+function loadMyScore(force) {
+  const pid = $("#sPub").value; if (!force && loadedFor === pid) return; loadedFor = pid;
+  const s = scores.find(x => x.drinker_id === meId && x.pub_id === pid);
+  SCALES.forEach(c => cur[c.key] = s ? Number(s[c.key]) : 5);
+  splitG = s ? !!s.split_g : null; $("#sPrice").value = s && s.price != null ? s.price : "";
+  $("#sGo").textContent = s ? "Update my score" : "Submit score"; paint();
+}
+$("#sPub").addEventListener("change", () => loadMyScore(true));
+$("#sGo").addEventListener("click", async () => {
+  if (!me()) return $("#ob").hidden = false;
+  if (splitG === null) return $("#sMsg").textContent = "Did you split the G? Yes or no.";
+  const price = parseFloat($("#sPrice").value);
+  const row = { drinker_id: meId, pub_id: $("#sPub").value, ...Object.fromEntries(SCALES.map(c => [c.key, cur[c.key]])), price: isFinite(price) ? Math.round(price * 100) / 100 : null, split_g: splitG };
+  $("#sGo").disabled = true; $("#sMsg").textContent = "Saving…";
+  try { await store.saveScore(row); $("#sMsg").textContent = "Scored. Sláinte!"; await refresh(); loadMyScore(true); setTimeout(() => $("#sMsg").textContent = "", 3500); }
+  catch (e) { $("#sMsg").textContent = "Couldn't save. Check your signal and try again."; }
+  $("#sGo").disabled = false;
+});
+
+/* ---------- go ---------- */
+paint(); refresh();
+store.listen(() => { clearTimeout(window._rt); window._rt = setTimeout(refresh, 300); });
+setInterval(refresh, LIVE ? 60000 : 5000);
+}
+</script>
+</body>
+</html>
