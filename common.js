@@ -54,3 +54,12 @@ function personStats(d, checkins) {
   const last = mine[mine.length - 1];
   return { pints, babies, drinks: pints + babies, level: last ? last.level : null, mine };
 }
+
+/* Turn a database error into something readable on the night */
+function whyFailed(e) {
+  const m = String((e && (e.message || e.details || e.hint)) || e || "");
+  if (/checkins/.test(m) && /(does not exist|schema cache|not find)/i.test(m)) return "The drinks table isn't set up yet. Run update-2.sql in Supabase.";
+  if (/column/i.test(m) && /(does not exist|schema cache|not find)/i.test(m)) return "The database needs an update: " + m;
+  if (/fetch|network/i.test(m)) return "No signal. Try again in a sec.";
+  return "Couldn't save: " + (m || "unknown error");
+}

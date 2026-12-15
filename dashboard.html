@@ -151,13 +151,17 @@ function series() {
 function drawChart() {
   const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
   const S = series(), small = W < 520;
-  const L = small ? 34 : 120, R = 34, T = 30, B = 44;
+  const L = small ? 56 : 170, R = 34, T = 40, B = 44;
   const maxX = Math.max(4, ...S.flatMap(s => s.pts.map(p => p.x)));
   const X = v => L + (W - L - R) * v / maxX, Y = v => T + (H - T - B) * (6 - v) / 5;
   let g = `<defs>${S.map((s, i) => `<clipPath id="cp${i}"><circle r="17"/></clipPath>`).join("")}</defs>`;
   DRUNK.forEach(lv => {
     g += `<line x1="${L}" x2="${W - R}" y1="${Y(lv.level)}" y2="${Y(lv.level)}" stroke="#33291f"/>`;
-    g += `<text x="${L - 10}" y="${Y(lv.level) + 4}" text-anchor="end" fill="#b5a892" font-size="13" font-weight="600">${small ? lv.level : lv.level + " · " + esc(lv.name)}</text>`;
+    const ph = Math.min(small ? 48 : 70, (H - T - B) / 5 - 8), pw = ph * 0.8, py = Y(lv.level) - ph / 2;
+    g += `<clipPath id="lc${lv.level}"><rect x="${L - pw - 10}" y="${py}" width="${pw}" height="${ph}" rx="6"/></clipPath>`;
+    g += `<image href="${esc(lv.img)}" x="${L - pw - 10}" y="${py}" width="${pw}" height="${ph}" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc${lv.level})"><title>${lv.level} · ${esc(lv.name)}</title></image>`;
+    g += `<rect x="${L - pw - 10}" y="${py}" width="${pw}" height="${ph}" rx="6" fill="none" stroke="#efe2c4" stroke-opacity=".6"/>`;
+    if (!small) g += `<text x="${L - pw - 18}" y="${Y(lv.level) + 4}" text-anchor="end" fill="#b5a892" font-size="13" font-weight="600">${esc(lv.name)}</text>`;
   });
   const step = maxX > 16 ? 4 : maxX > 8 ? 2 : 1;
   for (let x = 0; x <= maxX; x += step) g += `<text x="${X(x)}" y="${H - B + 22}" text-anchor="middle" fill="#b5a892" font-size="12">${x}</text>`;

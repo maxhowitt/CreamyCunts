@@ -62,6 +62,7 @@
 @media(max-width:760px){.sgrid{grid-template-columns:1fr}.tot{position:static;order:-1}}
 /* ---------- map ---------- */
 #mapEl{height:clamp(380px,65vh,600px);border-radius:16px;border:1px solid var(--line);margin-top:16px;background:#1a1410}
+#mapEl .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6)}
 .pubpin{background:var(--cream);color:#120e0b;border-radius:50%;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #120e0b;box-shadow:0 2px 8px #0008;width:34px;height:34px;font-size:15px}
 .face img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid var(--red);box-shadow:0 3px 10px #000a;background:#2a211b}
 .face.old img{border-color:var(--mute);opacity:.6}
@@ -212,7 +213,7 @@ $("#obForm").addEventListener("submit", async e => {
   if (!photoData) return $("#obErr").textContent = "Add a photo so we can see your face on the map.";
   $("#obGo").disabled = true; $("#ob").dataset.busy = "1";
   try { const row = await store.insert("drinkers", { name, fact, photo: photoData }); meId = row.id; ls.set("gc_me", meId); $("#ob").hidden = true; await refresh(); }
-  catch (err) { $("#obErr").textContent = "Couldn't save. Check your signal and try again."; }
+  catch (err) { $("#obErr").textContent = whyFailed(err); }
   $("#obGo").disabled = false; delete $("#ob").dataset.busy;
 });
 
@@ -259,7 +260,7 @@ $("#lvRange").addEventListener("input", e => { level = +e.target.value; levelTou
 $("#lvRange").addEventListener("change", async () => {
   if (!me()) return;
   try { await store.insert("checkins", { drinker_id: meId, kind: "level", level, pub_id: myPub || me().pub_id || null }); $("#logMsg").textContent = "Drunk-o-meter saved."; await refresh(); }
-  catch (e) { $("#logMsg").textContent = "Couldn't save. Check your signal."; }
+  catch (e) { $("#logMsg").textContent = whyFailed(e); }
 });
 async function logDrink(kind) {
   if (!me()) return;
@@ -268,7 +269,7 @@ async function logDrink(kind) {
     await store.insert("checkins", { drinker_id: meId, kind, level, pub_id: $("#pintPub").value || null });
     $("#logMsg").textContent = kind === "pint" ? "Pint logged. Sláinte!" : "Baby G down.";
     await refresh();
-  } catch (e) { $("#logMsg").textContent = "Couldn't save. Check your signal."; }
+  } catch (e) { $("#logMsg").textContent = whyFailed(e); }
   btn.disabled = false;
 }
 $("#addPint").addEventListener("click", () => logDrink("pint"));
@@ -279,7 +280,7 @@ $("#undo").addEventListener("click", async e => {
   if (!last) return $("#logMsg").textContent = "Nothing to undo.";
   if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = `Remove your last ${last.kind === "pint" ? "pint" : "baby G"}?`; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Undo my last drink"; }, 4000); return; }
   b.dataset.sure = ""; b.textContent = "Undo my last drink";
-  try { await store.remove("checkins", last.id); $("#logMsg").textContent = "Removed."; await refresh(); } catch (err) { $("#logMsg").textContent = "Couldn't undo. Try again."; }
+  try { await store.remove("checkins", last.id); $("#logMsg").textContent = "Removed."; await refresh(); } catch (err) { $("#logMsg").textContent = whyFailed(err); }
 });
 function renderTonight() {
   const m = me(); if (!m) return;
@@ -304,7 +305,7 @@ function renderMap() {
   if (!window.L) { $("#mapEl").innerHTML = '<p class="small" style="padding:20px">The map didn\'t load. Check your signal.</p>'; return; }
   if (!map) {
     map = L.map("mapEl", { scrollWheelZoom: false });
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" }).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
     map.fitBounds(MAPPED.map(p => [p.lat, p.lng]), { padding: [36, 36] });
     pubLayer = L.layerGroup().addTo(map); faceLayer = L.layerGroup().addTo(map);
     PUBS.forEach((p, i) => { if (!hasLoc(p)) return;
@@ -360,7 +361,7 @@ $("#sGo").addEventListener("click", async () => {
     if (!hadPint) await store.insert("checkins", { drinker_id: meId, kind: "pint", level, pub_id: pid });
     $("#sMsg").textContent = hadPint ? "Scored. Sláinte!" : "Scored, and a pint logged. Sláinte!";
     await refresh(); loadMyScore(true); setTimeout(() => $("#sMsg").textContent = "", 4000);
-  } catch (e) { $("#sMsg").textContent = "Couldn't save. Check your signal and try again."; }
+  } catch (e) { $("#sMsg").textContent = whyFailed(e); }
   $("#sGo").disabled = false;
 });
 
