@@ -27,6 +27,19 @@ create table if not exists scores (
   unique (drinker_id, pub_id)   -- one score per person per pub (re-scoring updates it)
 );
 
+create table if not exists checkins (
+  id uuid primary key default gen_random_uuid(),
+  drinker_id uuid references drinkers(id) on delete cascade,
+  kind text not null check (kind in ('pint', 'baby', 'level')),  -- a pint, a baby Guinness, or just a drunk-o-meter update
+  pub_id text,
+  level smallint check (level between 1 and 6),                  -- drunk-o-meter at that moment
+  created_at timestamptz default now()
+);
+alter table checkins enable row level security;
+drop policy if exists "open checkins" on checkins;
+create policy "open checkins" on checkins for all to anon using (true) with check (true);
+alter publication supabase_realtime add table checkins;
+
 -- Anyone with the link can read and write (it's a pub crawl, not a bank)
 alter table drinkers enable row level security;
 alter table scores enable row level security;

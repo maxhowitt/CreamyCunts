@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crawl Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.head{background:radial-gradient(110% 90% at 85% 0%,#2c2119 0%,var(--bg) 62%)}
+.head h1{font-size:clamp(36px,6vw,64px);color:var(--cream)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:22px}
+.tile{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.tile .n{font-family:"DM Serif Display",serif;font-size:clamp(36px,5vw,52px);line-height:1;color:var(--cream);white-space:nowrap}
+.tile .s{font-size:14px;color:var(--mute)}
+.tile.lv{flex-direction:row;align-items:center;gap:12px}.tile.lv img{width:64px;height:80px;object-fit:cover;border-radius:10px;border:2px solid var(--cream)}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2.5vw,24px);margin-top:18px}
+.fig{position:relative;height:clamp(360px,55vh,520px)}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px}
+.legend span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.legend i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.board{display:grid;gap:10px;margin-top:16px}
+.br{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.br.win{border-color:var(--cream);background:linear-gradient(90deg,#2d2219,var(--bg))}
+.rk{font-family:"DM Serif Display",serif;font-size:30px;color:var(--cream);text-align:center}
+.ov{font-family:"DM Serif Display",serif;font-size:40px;white-space:nowrap;color:var(--cream)}
+.pn{font-weight:700}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:4px 10px;align-items:center;font-size:13px;color:var(--mute);margin:8px 0 6px}
+.bar{height:8px;border-radius:99px;background:#2a211b;overflow:hidden}.bar b{display:block;height:100%;background:var(--cream);border-radius:99px}
+.bars em{font-style:normal;color:var(--ink);text-align:right;font-weight:600}
+.meta{font-size:13px;color:var(--mute)}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
+.aw{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.aw img{width:56px;height:56px}
+.aw .t{font-size:13px;color:var(--mute);font-weight:600}
+.aw .w{font-weight:700;font-size:17px}
+.aw .v{font-size:14px;color:var(--cream)}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.cat{padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.cat .w{font-family:"DM Serif Display",serif;font-size:24px;color:var(--cream);margin:2px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mute);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.who{display:flex;align-items:center;gap:10px}.who img{width:40px;height:40px}
+.lvthumb{width:32px;height:40px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px}
+@media(max-width:600px){.hide-sm{display:none}.ov{font-size:32px}}
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden>Demo mode: showing data from this phone only.</div>
+<header class="top"><div class="wrap">
+  <a class="btn" href="index.html">← Back to the crawl</a>
+  <span class="small" id="updated"></span>
+</div></header>
+
+<section class="band head"><div class="wrap">
+  <h1>The Great Guinness Crawl: live</h1>
+  <p class="small" style="font-size:15px">Updates by itself as people score and drink.</p>
+  <div class="tiles" id="tiles"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>The descent</h2>
+  <p class="small">How drunk everyone says they are, against how many drinks they've had (pints and baby Gs). Faces show where each person is now.</p>
+  <div class="card"><div class="fig"><svg id="chart" role="img" aria-label="Drunk level against number of drinks, one line per person"></svg></div><div class="legend" id="legend"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="bTitle">Pub leaderboard</h2>
+  <p class="small">Each pub's average from everyone's scores. The overall uses the current weights.</p>
+  <div class="board" id="board"></div>
+  <div class="cats" id="cats"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Awards</h2>
+  <p class="small">Handed out live. Nothing is final until the can.</p>
+  <div class="awards" id="awards"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The crew</h2>
+  <div style="overflow-x:auto"><table><thead><tr><th>Who</th><th class="n">Pints</th><th class="n">Baby G</th><th>Now</th><th class="n hide-sm">Scores</th><th class="n hide-sm">Avg given</th></tr></thead><tbody id="crew"></tbody></table></div>
+  <p class="small" style="margin-top:28px">Drink responsibly. Having a water between pubs is not cheating.</p>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+if (!LIVE) $("#demo").hidden = false;
+const COLS = ["#efe2c4", "#e0442e", "#7fc8f8", "#f6c453", "#9be38b", "#d58df0", "#ff9f6e", "#5ee0c9", "#f78fb3", "#a0a8ff", "#c9b38a", "#ffffff"];
+let drinkers = [], scores = [], checkins = [];
+const byId = () => Object.fromEntries(drinkers.map(d => [d.id, d]));
+
+async function refresh() {
+  try { ({ drinkers, scores, checkins } = await store.load()); }
+  catch (e) { $("#updated").textContent = "Couldn't reach the database"; return; }
+  $("#updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  renderTiles(); drawChart(); renderBoard(); renderAwards(); renderCrew();
+}
+
+function pubRows() {
+  return PUBS.map(p => {
+    const rs = scores.filter(s => s.pub_id === p.id);
+    const pints = checkins.filter(c => c.kind === "pint" && c.pub_id === p.id).length;
+    if (!rs.length) return null;
+    const a = Object.fromEntries(SCALES.map(c => [c.key, rs.reduce((t, s) => t + Number(s[c.key] || 0), 0) / rs.length]));
+    const pr = rs.filter(s => s.price != null && s.price !== "");
+    return { p, rs, a, o: overall(a), pints, price: pr.length ? pr.reduce((t, s) => t + Number(s.price), 0) / pr.length : null, g: rs.filter(s => s.split_g).length };
+  }).filter(Boolean).sort((x, y) => y.o - x.o);
+}
+
+function renderTiles() {
+  const pints = checkins.filter(c => c.kind === "pint").length, babies = checkins.filter(c => c.kind === "baby").length;
+  const levels = drinkers.map(d => personStats(d, checkins).level).filter(Boolean);
+  const avgLv = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
+  const prices = scores.map(s => s.price).filter(v => v != null && v !== "").map(Number);
+  const rows = pubRows();
+  const lv = avgLv ? drunkAt(avgLv) : null;
+  $("#tiles").innerHTML = `
+    <div class="tile"><span class="s">Pints drunk</span><span class="n">${pints}</span></div>
+    <div class="tile"><span class="s">Baby Guinness</span><span class="n">${babies}</span></div>
+    <div class="tile"><span class="s">On the crawl</span><span class="n">${drinkers.length}</span></div>
+    <div class="tile"><span class="s">Best pint so far</span><span class="n" style="font-size:clamp(22px,3vw,30px);white-space:normal">${rows[0] ? esc(rows[0].p.name) : "—"}</span><span class="s">${rows[0] ? rows[0].o.toFixed(1) + " / 10" : "No scores yet"}</span></div>
+    <div class="tile lv">${lv ? `<img src="${esc(lv.img)}" alt="">` : ""}<div><span class="s">Group drunk level</span><div class="n" style="font-size:36px">${avgLv ? avgLv.toFixed(1) : "—"}</div><span class="s">${lv ? esc(lv.name) : "Nobody's said yet"}</span></div></div>
+    <div class="tile"><span class="s">Average pint</span><span class="n">${prices.length ? "£" + (prices.reduce((a, b) => a + b, 0) / prices.length).toFixed(2) : "—"}</span><span class="s">${prices.length ? "Group's spent about £" + Math.round(pints * prices.reduce((a, b) => a + b, 0) / prices.length) : ""}</span></div>`;
+}
+
+/* ---------- the descent chart ---------- */
+const svg = $("#chart");
+function series() {
+  return drinkers.map((d, i) => {
+    let n = 0; const pts = [];
+    checkins.filter(c => c.drinker_id === d.id && c.level).forEach(c => {
+      if (c.kind === "pint" || c.kind === "baby") n++;
+      pts.push({ x: n, y: Number(c.level) });
+    });
+    if (pts.length && pts[0].x > 0) pts.unshift({ x: 0, y: pts[0].y });
+    return { d, col: COLS[i % COLS.length], pts };
+  }).filter(s => s.pts.length);
+}
+function drawChart() {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  const S = series(), small = W < 520;
+  const L = small ? 34 : 120, R = 34, T = 30, B = 44;
+  const maxX = Math.max(4, ...S.flatMap(s => s.pts.map(p => p.x)));
+  const X = v => L + (W - L - R) * v / maxX, Y = v => T + (H - T - B) * (6 - v) / 5;
+  let g = `<defs>${S.map((s, i) => `<clipPath id="cp${i}"><circle r="17"/></clipPath>`).join("")}</defs>`;
+  DRUNK.forEach(lv => {
+    g += `<line x1="${L}" x2="${W - R}" y1="${Y(lv.level)}" y2="${Y(lv.level)}" stroke="#33291f"/>`;
+    g += `<text x="${L - 10}" y="${Y(lv.level) + 4}" text-anchor="end" fill="#b5a892" font-size="13" font-weight="600">${small ? lv.level : lv.level + " · " + esc(lv.name)}</text>`;
+  });
+  const step = maxX > 16 ? 4 : maxX > 8 ? 2 : 1;
+  for (let x = 0; x <= maxX; x += step) g += `<text x="${X(x)}" y="${H - B + 22}" text-anchor="middle" fill="#b5a892" font-size="12">${x}</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="#b5a892" font-size="12" font-weight="600">Drinks</text>`;
+  if (!S.length) g += `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle" fill="#b5a892" font-size="15">Nobody's logged a drink yet</text>`;
+  S.forEach((s, i) => {
+    const jit = (i - (S.length - 1) / 2) * 3; // small offset so overlapping lines stay visible
+    const pts = s.pts.map(p => `${X(p.x).toFixed(1)},${(Y(p.y) + jit).toFixed(1)}`).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${s.col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+  });
+  S.forEach((s, i) => {
+    const last = s.pts[s.pts.length - 1], jit = (i - (S.length - 1) / 2) * 3, cx = X(last.x), cy = Y(last.y) + jit;
+    g += `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})"><circle r="19" fill="${s.col}"/><image href="${img(s.d.photo)}" x="-17" y="-17" width="34" height="34" clip-path="url(#cp${i})" preserveAspectRatio="xMidYMid slice"/><title>${esc(s.d.name)}: ${last.x} drinks, level ${last.y}</title></g>`;
+  });
+  svg.innerHTML = g;
+  $("#legend").innerHTML = S.map(s => `<span><i style="background:${s.col}"></i>${esc(s.d.name)}</span>`).join("");
+}
+const ro = new ResizeObserver(drawChart); ro.observe(svg);
+
+/* ---------- leaderboard ---------- */
+function renderBoard() {
+  const rows = pubRows();
+  $("#bTitle").textContent = rows.length ? `Best Guinness so far: ${rows[0].p.name}` : "Pub leaderboard";
+  $("#board").innerHTML = rows.map((r, i) => `<div class="br ${i ? "" : "win"}"><div class="rk">${i + 1}</div><div>
+    <div class="pn">${esc(r.p.name)}</div>
+    <div class="bars">${SCALES.map(c => `<span>${esc(c.name)}</span><div class="bar"><b style="width:${(r.a[c.key] * 10).toFixed(1)}%"></b></div><em>${r.a[c.key].toFixed(1)}</em>`).join("")}</div>
+    <div class="meta">${r.rs.length} score${r.rs.length > 1 ? "s" : ""} · ${r.pints} pint${r.pints === 1 ? "" : "s"} drunk${r.price != null ? ` · avg £${r.price.toFixed(2)}` : ""} · split the G ${r.g}/${r.rs.length}</div></div>
+    <div class="ov">${r.o.toFixed(1)}</div></div>`).join("") || `<div class="empty">No pints scored yet. The first score sets the bar.</div>`;
+  $("#cats").innerHTML = rows.length ? SCALES.map(c => { const b = [...rows].sort((x, y) => y.a[c.key] - x.a[c.key])[0]; return `<div class="cat"><div class="small">Best ${esc(c.name.toLowerCase())}</div><div class="w">${esc(b.p.name)}</div><div class="small">${b.a[c.key].toFixed(1)} / 10</div></div>`; }).join("") : "";
+}
+
+/* ---------- awards ---------- */
+function renderAwards() {
+  const ppl = drinkers.map(d => {
+    const st = personStats(d, checkins), my = scores.filter(s => s.drinker_id === d.id);
+    const times = st.mine.filter(c => c.kind !== "level").map(c => new Date(c.created_at));
+    const hrs = times.length > 1 ? (times[times.length - 1] - times[0]) / 36e5 : 0;
+    const prices = my.map(s => s.price).filter(v => v != null && v !== "").map(Number);
+    return { d, ...st, given: my.length, avgGiven: my.length ? my.reduce((t, s) => t + overall(s), 0) / my.length : null, gs: my.filter(s => s.split_g).length,
+      rate: hrs >= 0.5 && st.drinks >= 3 ? st.drinks / hrs : null, maxP: prices.length ? Math.max(...prices) : null, minP: prices.length ? Math.min(...prices) : null };
+  });
+  const top = (arr, f, desc = true) => arr.filter(p => f(p) != null && f(p) > 0 || (!desc && f(p) != null)).sort((a, b) => desc ? f(b) - f(a) : f(a) - f(b))[0];
+  const list = [
+    ["Most pints", top(ppl, p => p.pints), p => `${p.pints} pints`],
+    ["Baby G champion", top(ppl, p => p.babies), p => `${p.babies} baby Guinness`],
+    ["Harshest critic", top(ppl.filter(p => p.given >= 2), p => p.avgGiven, false), p => `Average score given: ${p.avgGiven.toFixed(1)}`],
+    ["Soft touch", top(ppl.filter(p => p.given >= 2), p => p.avgGiven), p => `Average score given: ${p.avgGiven.toFixed(1)}`],
+    ["G-splitter supreme", top(ppl, p => p.gs), p => `Split the G ${p.gs} time${p.gs > 1 ? "s" : ""}`],
+    ["Lightweight", top(ppl.filter(p => p.drinks >= 2 && p.level), p => p.level / p.drinks), p => `${drunkAt(p.level).name} after ${p.drinks} drinks`],
+    ["Iron liver", top(ppl.filter(p => p.drinks >= 3 && p.level), p => p.level / p.drinks, false), p => `Only ${drunkAt(p.level).name.toLowerCase()} after ${p.drinks} drinks`],
+    ["Fastest drinker", top(ppl, p => p.rate), p => `${p.rate.toFixed(1)} drinks an hour`],
+    ["Big spender", top(ppl, p => p.maxP), p => `Paid £${p.maxP.toFixed(2)} for a pint`],
+    ["Bargain hunter", top(ppl, p => p.minP, false), p => `Found a pint for £${p.minP.toFixed(2)}`],
+  ];
+  $("#awards").innerHTML = list.map(([t, w, v]) => `<div class="aw">${w ? `<img class="av" src="${img(w.d.photo)}" alt="">` : `<img class="av" src="${BLANK}" alt="">`}<div><div class="t">${t}</div><div class="w">${w ? esc(w.d.name) : "Up for grabs"}</div><div class="v">${w ? esc(v(w)) : ""}</div></div></div>`).join("");
+}
+
+/* ---------- crew ---------- */
+function renderCrew() {
+  $("#crew").innerHTML = drinkers.map(d => {
+    const st = personStats(d, checkins), my = scores.filter(s => s.drinker_id === d.id), lv = st.level ? drunkAt(st.level) : null;
+    const avg = my.length ? (my.reduce((t, s) => t + overall(s), 0) / my.length).toFixed(1) : "—";
+    return { d, st, html: `<tr><td><div class="who"><img class="av" src="${img(d.photo)}" alt=""><div><div class="pn">${esc(d.name)}</div><div class="small"><i>${esc(d.fact)}</i></div></div></div></td>
+      <td class="n">${st.pints}</td><td class="n">${st.babies}</td>
+      <td>${lv ? `<img class="lvthumb" src="${esc(lv.img)}" alt="">${esc(lv.name)}` : '<span class="small">—</span>'}</td>
+      <td class="n hide-sm">${my.length}</td><td class="n hide-sm">${avg}</td></tr>` };
+  }).sort((a, b) => b.st.drinks - a.st.drinks).map(r => r.html).join("") || `<tr><td colspan="6" class="small">Nobody's joined yet.</td></tr>`;
+}
+
+refresh();
+store.listen(refresh);
+setInterval(refresh, LIVE ? 60000 : 5000);
+}
+</script>
+</body>
+</html>
