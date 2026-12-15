@@ -30,12 +30,17 @@
 .bar{height:8px;border-radius:99px;background:#2a211b;overflow:hidden}.bar b{display:block;height:100%;background:var(--cream);border-radius:99px}
 .bars em{font-style:normal;color:var(--ink);text-align:right;font-weight:600}
 .meta{font-size:13px;color:var(--mute)}
-.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
-.aw{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
-.aw img{width:56px;height:56px}
-.aw .t{font-size:13px;color:var(--mute);font-weight:600}
-.aw .w{font-weight:700;font-size:17px}
-.aw .v{font-size:14px;color:var(--cream)}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.aw{position:relative;padding:22px 18px 18px;border-radius:18px;background:linear-gradient(180deg,#2a2019,var(--bg2) 60%);border:1px solid #4a3b2c;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.aw.open{opacity:.55;border-style:dashed}
+.medal{width:96px;height:96px;border-radius:50%;padding:4px;background:conic-gradient(from 210deg,#f6d77a,#b8862f,#fff1b8,#b8862f,#f6d77a);box-shadow:0 6px 18px #0009;margin-bottom:8px}
+.medal img{width:100%;height:100%;border:3px solid #120e0b}
+.awt{font-family:"DM Serif Display",serif;font-size:26px;line-height:1.05;color:var(--cream)}
+.awl{font-size:14px;color:var(--mute);max-width:30ch}
+.aww{font-weight:700;font-size:19px;margin-top:8px}
+.aws{font-size:14px;color:#f6d77a;font-weight:600}
+.awr{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);width:100%;justify-content:center}
+.awr img{width:24px;height:24px;border-width:1px}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
 .cat{padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
 .cat .w{font-family:"DM Serif Display",serif;font-size:24px;color:var(--cream);margin:2px 0}
@@ -185,29 +190,39 @@ function renderBoard() {
 }
 
 /* ---------- awards ---------- */
+// Each award: title, the line under it, how to rank (higher wins unless asc), which people qualify, and the stat shown.
+const AWARDS = [
+  { t: "The Bottomless Pit", line: "Most pints sunk. Their liver has lodged a formal complaint.", rank: p => p.pints, ok: p => p.pints > 0, stat: p => `${p.pints} pint${p.pints > 1 ? "s" : ""}` },
+  { t: "Baby G Baby", line: "Most baby Guinness. Shots in disguise.", rank: p => p.babies, ok: p => p.babies > 0, stat: p => `${p.babies} baby G${p.babies > 1 ? "s" : ""}` },
+  { t: "Speed Merchant", line: "Fastest drinker. Pints don't touch the sides.", rank: p => p.rate, ok: p => p.rate != null, stat: p => `${p.rate.toFixed(1)} drinks an hour` },
+  { t: "Nursing It", line: "Slowest drinker. Still on the same pint from Putney.", rank: p => p.rate, asc: true, ok: p => p.rate != null, stat: p => `${p.rate.toFixed(1)} drinks an hour` },
+  { t: "Iron Liver", line: "Least drunk for what they've put away. Built different.", rank: p => p.level / p.drinks, asc: true, ok: p => p.drinks >= 3 && p.level, stat: p => `Only "${drunkAt(p.level).name}" after ${p.drinks} drinks` },
+  { t: "Cheap Date", line: "Most drunk for the fewest drinks. Two pints and gone.", rank: p => p.level / p.drinks, ok: p => p.drinks >= 2 && p.level, stat: p => `"${drunkAt(p.level).name}" after ${p.drinks} drinks` },
+  { t: "The Food Critic", line: "Harshest scorer. Nothing is ever creamy enough.", rank: p => p.avgGiven, asc: true, ok: p => p.given >= 2, stat: p => `Gives ${p.avgGiven.toFixed(1)} on average` },
+  { t: "Everybody's Mate", line: "Most generous scorer. Would give dishwater a 7.", rank: p => p.avgGiven, ok: p => p.given >= 2, stat: p => `Gives ${p.avgGiven.toFixed(1)} on average` },
+  { t: "G-Splitter Supreme", line: "Split the G the most times. Precision drinking.", rank: p => p.gs, ok: p => p.gs > 0, stat: p => `${p.gs} clean split${p.gs > 1 ? "s" : ""}` },
+  { t: "Pub Tourist", line: "Scored the most pubs. Here for the full tour.", rank: p => p.given, ok: p => p.given > 0, stat: p => `${p.given} pub${p.given > 1 ? "s" : ""} scored` },
+];
 function renderAwards() {
   const ppl = drinkers.map(d => {
     const st = personStats(d, checkins), my = scores.filter(s => s.drinker_id === d.id);
     const times = st.mine.filter(c => c.kind !== "level").map(c => new Date(c.created_at));
     const hrs = times.length > 1 ? (times[times.length - 1] - times[0]) / 36e5 : 0;
-    const prices = my.map(s => s.price).filter(v => v != null && v !== "").map(Number);
     return { d, ...st, given: my.length, avgGiven: my.length ? my.reduce((t, s) => t + overall(s), 0) / my.length : null, gs: my.filter(s => s.split_g).length,
-      rate: hrs >= 0.5 && st.drinks >= 3 ? st.drinks / hrs : null, maxP: prices.length ? Math.max(...prices) : null, minP: prices.length ? Math.min(...prices) : null };
+      rate: hrs >= 0.5 && st.drinks >= 3 ? (st.drinks - 1) / hrs : null };
   });
-  const top = (arr, f, desc = true) => arr.filter(p => f(p) != null && f(p) > 0 || (!desc && f(p) != null)).sort((a, b) => desc ? f(b) - f(a) : f(a) - f(b))[0];
-  const list = [
-    ["Most pints", top(ppl, p => p.pints), p => `${p.pints} pints`],
-    ["Baby G champion", top(ppl, p => p.babies), p => `${p.babies} baby Guinness`],
-    ["Harshest critic", top(ppl.filter(p => p.given >= 2), p => p.avgGiven, false), p => `Average score given: ${p.avgGiven.toFixed(1)}`],
-    ["Soft touch", top(ppl.filter(p => p.given >= 2), p => p.avgGiven), p => `Average score given: ${p.avgGiven.toFixed(1)}`],
-    ["G-splitter supreme", top(ppl, p => p.gs), p => `Split the G ${p.gs} time${p.gs > 1 ? "s" : ""}`],
-    ["Lightweight", top(ppl.filter(p => p.drinks >= 2 && p.level), p => p.level / p.drinks), p => `${drunkAt(p.level).name} after ${p.drinks} drinks`],
-    ["Iron liver", top(ppl.filter(p => p.drinks >= 3 && p.level), p => p.level / p.drinks, false), p => `Only ${drunkAt(p.level).name.toLowerCase()} after ${p.drinks} drinks`],
-    ["Fastest drinker", top(ppl, p => p.rate), p => `${p.rate.toFixed(1)} drinks an hour`],
-    ["Big spender", top(ppl, p => p.maxP), p => `Paid £${p.maxP.toFixed(2)} for a pint`],
-    ["Bargain hunter", top(ppl, p => p.minP, false), p => `Found a pint for £${p.minP.toFixed(2)}`],
-  ];
-  $("#awards").innerHTML = list.map(([t, w, v]) => `<div class="aw">${w ? `<img class="av" src="${img(w.d.photo)}" alt="">` : `<img class="av" src="${BLANK}" alt="">`}<div><div class="t">${t}</div><div class="w">${w ? esc(w.d.name) : "Up for grabs"}</div><div class="v">${w ? esc(v(w)) : ""}</div></div></div>`).join("");
+  $("#awards").innerHTML = AWARDS.map(a => {
+    const r = ppl.filter(a.ok).sort((x, y) => a.asc ? a.rank(x) - a.rank(y) : a.rank(y) - a.rank(x));
+    const w = r[0], ru = r[1];
+    return `<div class="aw ${w ? "" : "open"}">
+      <div class="medal"><img class="av" src="${w ? img(w.d.photo) : BLANK}" alt=""></div>
+      <div class="awt">${esc(a.t)}</div>
+      <div class="awl">${esc(a.line)}</div>
+      <div class="aww">${w ? esc(w.d.name) : "Up for grabs"}</div>
+      <div class="aws">${w ? esc(a.stat(w)) : "Nobody qualifies yet"}</div>
+      ${ru ? `<div class="awr"><img class="av" src="${img(ru.d.photo)}" alt="">Chasing: ${esc(ru.d.name)} · ${esc(a.stat(ru))}</div>` : ""}
+    </div>`;
+  }).join("");
 }
 
 /* ---------- crew ---------- */

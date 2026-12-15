@@ -26,7 +26,7 @@ const DRUNK = [
 // The route, in order. id must be unique and never change once scores exist.
 // A stop with no lat/lng (the can) has no map pin.
 const PUBS = [
-  { id: "bricklayers", name: "The Bricklayers Arms",       address: "31 Gresse St, W1T 1QS",    lat: 51.51778, lng: -0.13336, blurb: "Old-school Fitzrovia boozer with a big upstairs lounge." },
+  { id: "bricklayers", name: "The Bricklayers Arms",       address: "32 Waterman St, Putney, SW15 1DD", lat: 51.46613, lng: -0.21669, blurb: "Tucked-away Putney local, built in 1826. Locals rate the Guinness." },
   { id: "sheephaven",  name: "The Sheephaven Bay",         address: "2 Mornington St, NW1 7QD", lat: 51.53519, lng: -0.14169, blurb: "Camden Irish pub with a reputation for a proper pour." },
   { id: "devonshire",  name: "The Devonshire",             address: "17 Denman St, W1D 7HW",    lat: 51.51063, lng: -0.13534, blurb: "The one everyone talks about. Does it live up to the hype?" },
   { id: "opengate",    name: "Guinness Open Gate Brewery", address: "1 Mercer Walk, WC2H 9FA",  lat: 51.51318, lng: -0.12541, blurb: "Guinness's own London brewery. The benchmark." },
