@@ -163,6 +163,9 @@ input[type=range]{width:100%;height:44px;accent-color:#120e0b;margin:2px 0}
         <div><label class="lbl" for="sPrice">Price (£)</label><input type="number" id="sPrice" min="0" step="0.01" inputmode="decimal" placeholder="6.80"></div>
         <div><span class="lbl">Split the G?</span><div class="yn" id="sG"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>
       </div>
+      <div class="row2">
+        <div><span class="lbl">Had a baby Guinness?</span><div class="yn" id="sB"><button type="button" data-v="1" aria-pressed="false">Yes</button><button type="button" data-v="0" aria-pressed="false">No</button></div></div>
+      </div>
     </div>
     <div class="tot">
       <div class="small" style="color:var(--mute)">Overall</div>
@@ -225,13 +228,18 @@ const SCALES = [
   { key: "atmosphere", name: "Atmosphere", low: "Dentist's waiting room", high: "Ireland just won the Grand Slam" },
 ];
 
-// The route, in order. PLACEHOLDER pubs until the real list arrives. id must be unique and never change once scores exist.
+// The route, in order. id must be unique and never change once scores exist.
+// A stop with no lat/lng (like the can) has no map pin or directions.
 const PUBS = [
-  { id: "toucan",     time: "2:00pm", name: "The Toucan",                 address: "19 Carlisle St, W1D 3BY",  lat: 51.5148, lng: -0.1330 },
-  { id: "devonshire", time: "3:00pm", name: "The Devonshire",             address: "17 Denman St, W1D 7HW",    lat: 51.5106, lng: -0.1351 },
-  { id: "opengate",   time: "4:15pm", name: "Guinness Open Gate Brewery", address: "Old Brewer's Yard, WC2H",  lat: 51.5142, lng: -0.1239 },
-  { id: "sevenstars", time: "5:30pm", name: "The Seven Stars",            address: "53-54 Carey St, WC2A 2JB", lat: 51.5150, lng: -0.1136 },
-  { id: "tipperary",  time: "6:45pm", name: "The Tipperary",              address: "66 Fleet St, EC4Y 1HT",    lat: 51.5141, lng: -0.1080 },
+  { id: "bricklayers", time: "", name: "The Bricklayers Arms",       address: "31 Gresse St, W1T 1QS",     lat: 51.51778, lng: -0.13336 },
+  { id: "sheephaven",  time: "", name: "The Sheephaven Bay",         address: "2 Mornington St, NW1 7QD",  lat: 51.53519, lng: -0.14169 },
+  { id: "devonshire",  time: "", name: "The Devonshire",             address: "17 Denman St, W1D 7HW",     lat: 51.51063, lng: -0.13534 },
+  { id: "opengate",    time: "", name: "Guinness Open Gate Brewery", address: "1 Mercer Walk, WC2H 9FA",   lat: 51.51318, lng: -0.12541 },
+  { id: "mcandsons",   time: "", name: "Mc & Sons",                  address: "160 Union St, SE1 0LH",     lat: 51.50380, lng: -0.09982 },
+  { id: "guineagrill", time: "", name: "The Guinea Grill",           address: "30 Bruton Pl, W1J 6NL",     lat: 51.51109, lng: -0.14500 },
+  { id: "waxys",       time: "", name: "Waxy O'Connor's",            address: "14-16 Rupert St, W1D 6DD",  lat: 51.51083, lng: -0.13234 },
+  { id: "coachhorses", time: "", name: "The Coach & Horses",         address: "29 Greek St, W1D 5DH",      lat: 51.51333, lng: -0.13014 },
+  { id: "can",         time: "", name: "A can of Guinness",          address: "Wherever you end up" },
 ];
 /* ===================================================================== */
 
@@ -241,6 +249,8 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const img = p => (typeof p === "string" && p.startsWith("data:image/")) ? esc(p) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%232a211b'/%3E%3C/svg%3E";
 const pubById = id => PUBS.find(p => p.id === id);
 const overall = s => { const w = SCALES.reduce((t, c) => t + (WEIGHTS[c.key] ?? 1), 0); return SCALES.reduce((t, c) => t + (WEIGHTS[c.key] ?? 1) * Number(s[c.key] || 0), 0) / (w || 1); };
+const hasLoc = p => p && p.lat != null && p.lng != null;
+const MAPPED = PUBS.filter(hasLoc);
 const walkTo = p => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking`;
 const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
 const dist = (a, b) => { const R = 6371e3, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const h = Math.sin(dLa/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2; return 2 * R * Math.asin(Math.sqrt(h)); };
@@ -312,7 +322,7 @@ $("#hereBtn").addEventListener("click", () => {
   $("#hereBtn").disabled = true; $("#hereMsg").textContent = "Finding you…";
   navigator.geolocation.getCurrentPosition(async pos => {
     const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    const near = PUBS.map(p => ({ p, d: dist(at, p) })).sort((a, b) => a.d - b.d)[0];
+    const near = MAPPED.map(p => ({ p, d: dist(at, p) })).sort((a, b) => a.d - b.d)[0];
     try {
       await store.updateDrinker(meId, { lat: at.lat, lng: at.lng, pub_id: near ? near.p.id : null, seen_at: new Date().toISOString() });
       if (near) { myPub = near.p.id; $("#sPub").value = myPub; }
@@ -332,7 +342,7 @@ function renderHeader() {
     $("#whereKick").textContent = "You're at"; $("#whereName").textContent = PUBS[i].name;
     $("#whereSub").textContent = `Stop ${i + 1} of ${PUBS.length}` + (m.seen_at ? ` · checked in ${ago(m.seen_at)}` : "");
     const n = PUBS[i + 1];
-    $("#nextLink").hidden = !n; if (n) { $("#nextLink").href = walkTo(n); $("#nextLink").textContent = `Walk to ${n.name} →`; }
+    $("#nextLink").hidden = !n; if (n) { $("#nextLink").href = hasLoc(n) ? walkTo(n) : "#score"; $("#nextLink").target = hasLoc(n) ? "_blank" : ""; $("#nextLink").textContent = hasLoc(n) ? `Walk to ${n.name} →` : `Last stop: ${n.name} →`; }
   } else { $("#nextLink").hidden = false; $("#nextLink").href = walkTo(PUBS[0]); $("#nextLink").textContent = `Walk to the first pub →`; }
 }
 
@@ -340,10 +350,10 @@ function renderRoute() {
   const here = {}; drinkers.forEach(d => { if (d.pub_id && d.seen_at && Date.now() - new Date(d.seen_at) < 36e5) (here[d.pub_id] = here[d.pub_id] || []).push(d); });
   const mine = myPub || me()?.pub_id;
   $("#route").innerHTML = PUBS.map((p, i) => `<li class="stop ${p.id === mine ? "on" : ""}">
-    <div class="num">${i + 1}</div><div class="tm">${esc(p.time)}</div>
+    <div class="num">${i + 1}</div><div class="tm">${esc(p.time || "")}</div>
     <div><div class="pn">${esc(p.name)}</div><div class="pa">${esc(p.address)}</div>
     ${here[p.id] ? `<div class="who">${here[p.id].map(d => `<img class="av" src="${img(d.photo)}" alt="${esc(d.name)}" title="${esc(d.name)}">`).join("")}</div>` : ""}</div>
-    <a class="btn" href="${walkTo(p)}" target="_blank" rel="noopener">Directions</a></li>`).join("");
+    ${hasLoc(p) ? `<a class="btn" href="${walkTo(p)}" target="_blank" rel="noopener">Directions</a>` : ""}</li>`).join("");
 }
 
 function renderMap() {
@@ -351,10 +361,10 @@ function renderMap() {
   if (!map) {
     map = L.map("mapEl", { scrollWheelZoom: false });
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
-    L.polyline(PUBS.map(p => [p.lat, p.lng]), { color: "#efe2c4", weight: 3, opacity: .7, dashArray: "6 8" }).addTo(map);
-    PUBS.forEach((p, i) => L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: `<div class="pubpin" style="width:30px;height:30px">${i + 1}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
-      .bindPopup(`<b>${i + 1}. ${esc(p.name)}</b><br>${esc(p.time)} · ${esc(p.address)}<br><a href="${walkTo(p)}" target="_blank" rel="noopener">Walking directions</a>`).addTo(map));
-    map.fitBounds(PUBS.map(p => [p.lat, p.lng]), { padding: [40, 40] });
+    L.polyline(MAPPED.map(p => [p.lat, p.lng]), { color: "#efe2c4", weight: 3, opacity: .7, dashArray: "6 8" }).addTo(map);
+    PUBS.forEach((p, i) => hasLoc(p) && L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: `<div class="pubpin" style="width:30px;height:30px">${i + 1}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+      .bindPopup(`<b>${i + 1}. ${esc(p.name)}</b><br>${p.time ? esc(p.time) + " · " : ""}${esc(p.address)}<br><a href="${walkTo(p)}" target="_blank" rel="noopener">Walking directions</a>`).addTo(map));
+    map.fitBounds(MAPPED.map(p => [p.lat, p.lng]), { padding: [40, 40] });
     faceLayer = L.layerGroup().addTo(map);
   }
   faceLayer.clearLayers();
@@ -371,13 +381,13 @@ function renderBoard() {
     const avg = k => rs.reduce((t, s) => t + Number(s[k] || 0), 0) / rs.length;
     const a = Object.fromEntries(SCALES.map(c => [c.key, avg(c.key)]));
     const pr = rs.filter(s => s.price != null && s.price !== "");
-    return { p, rs, a, o: overall(a), price: pr.length ? pr.reduce((t, s) => t + Number(s.price), 0) / pr.length : null, g: rs.filter(s => s.split_g).length };
+    return { p, rs, a, o: overall(a), price: pr.length ? pr.reduce((t, s) => t + Number(s.price), 0) / pr.length : null, g: rs.filter(s => s.split_g).length, b: rs.filter(s => s.baby_guinness).length };
   }).filter(Boolean).sort((x, y) => y.o - x.o);
   const byId = Object.fromEntries(drinkers.map(d => [d.id, d]));
   $("#bTitle").textContent = rows.length ? `Best Guinness so far: ${rows[0].p.name}` : "Leaderboard";
   $("#bList").innerHTML = rows.map((r, i) => `<div class="br ${i ? "" : "win"}"><div class="rk">${i + 1}</div>
     <div><div class="pn">${esc(r.p.name)}</div>
-    <div class="subs">${SCALES.map(c => `<span>${c.name} <b>${r.a[c.key].toFixed(1)}</b></span>`).join("")}${r.price != null ? `<span>Avg <b>£${r.price.toFixed(2)}</b></span>` : ""}<span>Split the G <b>${r.g}/${r.rs.length}</b></span></div>
+    <div class="subs">${SCALES.map(c => `<span>${c.name} <b>${r.a[c.key].toFixed(1)}</b></span>`).join("")}${r.price != null ? `<span>Avg <b>£${r.price.toFixed(2)}</b></span>` : ""}<span>Split the G <b>${r.g}/${r.rs.length}</b></span><span>Baby G <b>${r.b}/${r.rs.length}</b></span></div>
     <div class="who">${r.rs.map(s => byId[s.drinker_id]).filter(Boolean).map(d => `<img class="av" src="${img(d.photo)}" alt="${esc(d.name)}" title="${esc(d.name)}: ${overall(r.rs.find(s => s.drinker_id === d.id)).toFixed(1)}">`).join("")}</div></div>
     <div class="ov">${r.o.toFixed(1)}</div></div>`).join("") || `<div class="empty">No pints scored yet. The first score sets the bar.</div>`;
 }
@@ -390,7 +400,7 @@ function renderAll() { renderHeader(); renderRoute(); renderMap(); renderBoard()
 
 /* ---------- scoring ---------- */
 const cur = Object.fromEntries(SCALES.map(c => [c.key, 5]));
-let splitG = null;
+let splitG = null, babyG = null;
 $("#sPub").innerHTML = PUBS.map((p, i) => `<option value="${p.id}">${i + 1}. ${esc(p.name)}</option>`).join("");
 $("#sliders").innerHTML = SCALES.map(c => `<div class="sl"><div class="slh"><label for="r_${c.key}"><b>${esc(c.name)}</b></label><span class="slv" id="v_${c.key}">5.0</span></div>
   <input type="range" id="r_${c.key}" data-k="${c.key}" min="0" max="10" step="0.1" value="5">
@@ -402,23 +412,26 @@ function paint() {
   SCALES.forEach(c => { $("#r_" + c.key).value = cur[c.key]; $("#v_" + c.key).textContent = Number(cur[c.key]).toFixed(1); });
   const o = overall(cur); $("#tBig").textContent = o.toFixed(1); $("#tVerdict").textContent = verdict(o);
   $("#sG").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(splitG !== null && (b.dataset.v === "1") === splitG)));
+  $("#sB").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(babyG !== null && (b.dataset.v === "1") === babyG)));
 }
 $("#sliders").addEventListener("input", e => { if (e.target.dataset.k) { cur[e.target.dataset.k] = Math.round(Number(e.target.value) * 10) / 10; paint(); } });
 $("#sG").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { splitG = b.dataset.v === "1"; paint(); } });
+$("#sB").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { babyG = b.dataset.v === "1"; paint(); } });
 let loadedFor = null;
 function loadMyScore(force) {
   const pid = $("#sPub").value; if (!force && loadedFor === pid) return; loadedFor = pid;
   const s = scores.find(x => x.drinker_id === meId && x.pub_id === pid);
   SCALES.forEach(c => cur[c.key] = s ? Number(s[c.key]) : 5);
-  splitG = s ? !!s.split_g : null; $("#sPrice").value = s && s.price != null ? s.price : "";
+  splitG = s ? !!s.split_g : null; babyG = s && s.baby_guinness != null ? !!s.baby_guinness : null; $("#sPrice").value = s && s.price != null ? s.price : "";
   $("#sGo").textContent = s ? "Update my score" : "Submit score"; paint();
 }
 $("#sPub").addEventListener("change", () => loadMyScore(true));
 $("#sGo").addEventListener("click", async () => {
   if (!me()) return $("#ob").hidden = false;
   if (splitG === null) return $("#sMsg").textContent = "Did you split the G? Yes or no.";
+  if (babyG === null) return $("#sMsg").textContent = "Did you have a baby Guinness? Yes or no.";
   const price = parseFloat($("#sPrice").value);
-  const row = { drinker_id: meId, pub_id: $("#sPub").value, ...Object.fromEntries(SCALES.map(c => [c.key, cur[c.key]])), price: isFinite(price) ? Math.round(price * 100) / 100 : null, split_g: splitG };
+  const row = { drinker_id: meId, pub_id: $("#sPub").value, ...Object.fromEntries(SCALES.map(c => [c.key, cur[c.key]])), price: isFinite(price) ? Math.round(price * 100) / 100 : null, split_g: splitG, baby_guinness: babyG };
   $("#sGo").disabled = true; $("#sMsg").textContent = "Saving…";
   try { await store.saveScore(row); $("#sMsg").textContent = "Scored. Sláinte!"; await refresh(); loadMyScore(true); setTimeout(() => $("#sMsg").textContent = "", 3500); }
   catch (e) { $("#sMsg").textContent = "Couldn't save. Check your signal and try again."; }

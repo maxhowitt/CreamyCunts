@@ -22,6 +22,7 @@ create table if not exists scores (
   atmosphere numeric(3,1) check (atmosphere between 0 and 10),
   price numeric(5,2),
   split_g boolean,
+  baby_guinness boolean,
   created_at timestamptz default now(),
   unique (drinker_id, pub_id)   -- one score per person per pub (re-scoring updates it)
 );
@@ -47,7 +48,8 @@ select pub_id,
        round(avg(atmosphere), 2)         as atmosphere,
        round((avg(texture) + avg(taste) + avg(atmosphere)) / 3, 2) as overall,
        round(avg(price), 2)              as avg_price,
-       round(100.0 * avg(case when split_g then 1 else 0 end), 0) as split_g_pct
+       round(100.0 * avg(case when split_g then 1 else 0 end), 0) as split_g_pct,
+       round(100.0 * avg(case when baby_guinness then 1 else 0 end), 0) as baby_guinness_pct
 from scores
 group by pub_id
 order by overall desc;
